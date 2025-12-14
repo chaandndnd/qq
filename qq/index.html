@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuietQueue - Combined UI</title>
+
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1e40af;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --text-light: #6b7280;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+
+            --calm-bg: #e0f2fe;
+            --calm-text: #0c4a6e;
+            --high-contrast-bg: #000;
+            --high-contrast-text: #fbbf24;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, sans-serif;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .view-switcher {
+            background: white;
+            padding: 10px;
+            border-radius: 30px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .view-btn {
+            padding: 8px 20px;
+            border-radius: 20px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-light);
+        }
+
+        .view-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 2px solid #e5e7eb;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-large {
+            font-size: 1.2rem;
+            padding: 20px;
+            background: var(--success);
+        }
+
+        .hidden { display: none; }
+
+        .position-box {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .position-box .number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .alert-area {
+            margin-top: 20px;
+            padding: 40px;
+            border-radius: var(--radius);
+            text-align: center;
+            background: white;
+            border: 4px solid var(--primary);
+        }
+
+        body.mode-deaf .alert-area {
+            background: black;
+            color: yellow;
+            animation: flash 1s infinite;
+        }
+
+        body.mode-autism {
+            background: var(--calm-bg);
+        }
+
+        body.mode-cognitive .alert-area {
+            border-color: var(--success);
+        }
+
+        @keyframes flash {
+            0%,100% { opacity:1; }
+            50% { opacity:0.5; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="view-switcher">
+    <button class="view-btn active" onclick="switchView('user')">User View</button>
+    <button class="view-btn" onclick="switchView('staff')">Staff View</button>
+</div>
+
+<div id="view-user" class="container">
+    <header>
+        <h1>QuietQueue</h1>
+        <p>Accessible Queue System</p>
+    </header>
+
+    <div id="join-form-container" class="card">
+        <div class="form-group">
+            <label>Your Name</label>
+            <input id="name">
+        </div>
+
+        <div class="form-group">
+            <label>Accessibility Preference</label>
+            <select id="disability">
+                <option value="none">None</option>
+                <option value="deaf">Deaf</option>
+                <option value="blind">Blind</option>
+                <option value="cognitive">Cognitive</option>
+                <option value="autism">Autism</option>
+            </select>
+        </div>
+
+        <button onclick="joinQueue()">Join Queue</button>
+    </div>
+
+    <div id="success-container" class="card hidden">
+        <h2>You are in line!</h2>
+        <p id="display-name"></p>
+        <div class="position-box">
+            Position
+            <div id="display-position" class="number"></div>
+        </div>
+    </div>
+</div>
+
+<div id="view-staff" class="container hidden">
+    <header>
+        <h1>Staff Control</h1>
+        Users waiting: <span id="queue-count">0</span>
+    </header>
+
+    <button class="btn-large" onclick="callNext()">CALL NEXT PERSON</button>
+
+    <div id="alert-area" class="alert-area hidden">
+        <h2>Now Serving</h2>
+        <div id="alert-name"></div>
+        <div id="alert-instruction">Please proceed</div>
+    </div>
+</div>
+
+<script>
+const API_URL = "http://127.0.0.1:5000";
+
+// --- Variable Declarations (FIXED: Get elements by ID explicitly) ---
+const nameInput = document.getElementById("name");
+const disabilitySelect = document.getElementById("disability");
+const joinFormContainer = document.getElementById("join-form-container");
+const successContainer = document.getElementById("success-container");
+const displayName = document.getElementById("display-name");
+const displayPosition = document.getElementById("display-position");
+const viewUser = document.getElementById("view-user");
+const viewStaff = document.getElementById("view-staff");
+const queueCountSpan = document.getElementById("queue-count");
+const alertArea = document.getElementById("alert-area");
+const alertName = document.getElementById("alert-name");
+const alertInstruction = document.getElementById("alert-instruction");
+
+
+function switchView(view) {
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.container').forEach(c => c.classList.add('hidden'));
+
+    if (view === "user") {
+        viewUser.classList.remove("hidden"); // FIXED
+        document.querySelectorAll('.view-btn')[0].classList.add('active');
+    } else {
+        viewStaff.classList.remove("hidden"); // FIXED
+        document.querySelectorAll('.view-btn')[1].classList.add('active');
+        updateQueueCount();
+    }
+}
+
+async function joinQueue() {
+    const res = await fetch(`${API_URL}/join`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+            name: nameInput.value, // FIXED
+            disability: disabilitySelect.value // FIXED
+        })
+    });
+
+    const data = await res.json();
+
+    joinFormContainer.classList.add("hidden"); // FIXED
+    successContainer.classList.remove("hidden"); // FIXED
+    displayName.textContent = "Hello " + data.name; // FIXED
+    displayPosition.textContent = "#" + data.position; // FIXED
+}
+
+async function callNext() {
+    resetModes();
+    const res = await fetch(`${API_URL}/next`, { method: "POST" });
+    const data = await res.json();
+
+    if (!data.user) {
+        alert("Queue is empty");
+        return;
+    }
+
+    alertArea.classList.remove("hidden"); // FIXED
+    alertName.textContent = data.user.name; // FIXED
+    triggerAlerts(data.user);
+    updateQueueCount();
+}
+
+async function updateQueueCount() {
+    const res = await fetch(`${API_URL}/status`);
+    const data = await res.json();
+    queueCountSpan.textContent = data.queue_length; // FIXED
+}
+
+function resetModes() {
+    document.body.className = "";
+    speechSynthesis.cancel();
+}
+
+function triggerAlerts(user) {
+    if (user.disability === "blind" || user.disability === "none") {
+        speechSynthesis.speak(
+            new SpeechSynthesisUtterance(`Now serving ${user.name}`)
+        );
+    }
+    if (user.disability === "deaf") {
+        document.body.classList.add("mode-deaf");
+        navigator.vibrate?.([200,100,200]);
+    }
+    if (user.disability === "autism") {
+        document.body.classList.add("mode-autism");
+        alertInstruction.textContent = "It is your turn. Take your time."; // FIXED
+    }
+    if (user.disability === "cognitive") {
+        document.body.classList.add("mode-cognitive");
+        alertInstruction.textContent = "Your turn."; // FIXED
+    }
+}
+
+// Initial call to set the view and start the timer
+switchView('user'); 
+setInterval(updateQueueCount, 5000);
+</script>
+
+</body>
+</html>
